@@ -20,6 +20,8 @@ sealed class AppSettings
     public string FirmwareTokenProtected { get; set; } = "";   // token-ul pentru el, criptat cu DPAPI (doar userul ăsta, pe PC-ul ăsta)
     public LinkMode Link { get; set; } = LinkMode.Auto;  // pe unde pleacă datele spre placă
     public string Language { get; set; } = "";           // "ro" / "en"; gol = instalare nouă: după limba Windows-ului (L.DefaultCode)
+    public string McDir { get; set; } = "";              // folderul serverului de Minecraft; gol = găsit după procesul Java
+    public bool McEvents { get; set; } = true;           // anunță pe placă cine intră / iese / moare pe server
 
     [JsonIgnore]
     public string LanguageCode => Language is "ro" or "en" ? Language : L.DefaultCode;

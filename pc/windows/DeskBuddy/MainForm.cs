@@ -48,6 +48,7 @@ sealed class MainForm : Form
         AddPage(L.T("Placă", "Board"), () => new BoardPage(app));
         AddPage("PC", () => new PcPage(app));
         AddPage("Claude Code", () => new ClaudePage(app));
+        AddPage("Minecraft", () => new MinecraftPage(app));
         AddPage(L.T("Aplicație", "App"), () => new AppPage(app));
         ResumeLayout(true);
 

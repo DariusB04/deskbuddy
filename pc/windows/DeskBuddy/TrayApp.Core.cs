@@ -74,6 +74,11 @@ sealed partial class TrayApp
     long mediaAt = -60_000;
     /// ce se redă acum pe PC (null = nimic)
     public MediaWatcher.Now? Media => media.Current;
+    readonly MinecraftWatcher mc = new();
+    long mcAt = -60_000;
+    /// serverul de Minecraft de pe PC (null = niciunul găsit)
+    public MinecraftWatcher.Snap? Minecraft => mc.Current;
+    public string? MinecraftError => mc.Error;
     readonly GameDetector games = new();
     /// jocul pornit acum (null = niciunul)
     public string? Game { get; private set; }
@@ -123,6 +128,7 @@ sealed partial class TrayApp
     {
         this.showSignal = showSignal;
         UdpSender.HostOverride = Settings.HostIp;
+        mc.FolderSetting = () => Settings.McDir;
 
         L.En = Settings.LanguageCode == "en";
         PlatformInit();
@@ -303,6 +309,15 @@ sealed partial class TrayApp
         mediaSent = key;
         mediaAt = now;
         Route(System.Text.Encoding.UTF8.GetBytes(o.ToJsonString()));
+    }
+
+    /// ecranul MINECRAFT: starea la 2 s, intrările / ieșirile / morțile imediat
+    void SendMinecraft(long now)
+    {
+        while (mc.TryDequeue(out var e)) if (Settings.McEvents) Route(MinecraftWatcher.EventPacket(e));
+        if (now - mcAt < 2000 || mc.Current is not { } s) return;
+        mcAt = now;
+        if (MinecraftWatcher.Packet(s) is byte[] p) Route(p);
     }
 
     async Task<string?> WriteFlashAsync(string portName, List<EspFlasher.Region> regions, IProgress<string> status)
@@ -503,6 +518,7 @@ sealed partial class TrayApp
         wifi.Dispose();
         fps.Dispose();
         media.Dispose();
+        mc.Dispose();
     }
 
     // ------------------------------------------------------------ bucla de citire (thread separat)
@@ -524,6 +540,7 @@ sealed partial class TrayApp
             Route(s.ToPacket(Game, f?.Fps, f?.FrameMs));
             long now = Environment.TickCount64;
             SendMedia(now);
+            SendMinecraft(now);
             if (now - usageAt > 30_000)
             {
                 usageAt = now;
