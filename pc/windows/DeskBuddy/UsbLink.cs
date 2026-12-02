@@ -101,7 +101,7 @@ sealed class UsbLink : IDisposable
             }
             catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or UnauthorizedAccessException)
             {
-                CloseLocked();
+                CloseLocked("trimitere: " + e.GetType().Name);
                 return false;
             }
         }
@@ -207,7 +207,7 @@ sealed class UsbLink : IDisposable
         while (!stop)
         {
             try { Step(); }
-            catch (Exception) { Close(); }
+            catch (Exception e) { Close("bucla: " + e.GetType().Name + ": " + e.Message); }
             Thread.Sleep(pending.Count > 0 ? 20 : board != null || probing != null ? 200 : 3000);   // cu o cerere în așteptare: răspuns rapid
         }
     }
@@ -216,40 +216,17 @@ sealed class UsbLink : IDisposable
     {
         if (!enabled || paused) return;
         long now = Environment.TickCount64;
+        // deschiderea portului se face fără lacăt: un CP210x blocat stă secunde întregi în Open() („semaphore timeout”),
+        // iar Send() aștepta după lacăt și placa rămânea fără date (ajungea la „PC offline”)
+        if (port == null && !TryOpen(now)) return;
         lock (gate)
         {
-            if (port == null)
-            {
-                foreach (var c in CandidatePorts())
-                {
-                    if (retryAt.TryGetValue(c.Name, out long at) && now < at) continue;
-                    var sp = new SerialPort(c.Name, Baud)
-                    {
-                        DtrEnable = false, RtsEnable = false, Handshake = Handshake.None,
-                        ReadTimeout = 50, WriteTimeout = 3000, Encoding = Encoding.UTF8,
-                        ReadBufferSize = 1 << 16, WriteBufferSize = 1 << 16,   // pagina de setări vine pe o linie de ~13 KB
-                    };
-                    try { sp.Open(); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
-                    {
-                        sp.Dispose();                   // ocupat (Arduino, alt program): mai încercăm peste 30 s
-                        retryAt[c.Name] = now + 5_000;
-                        continue;
-                    }
-                    port = sp;
-                    probing = c.Name;
-                    probeSince = now;
-                    lastHi = 0;
-                    rx.Clear();
-                    break;
-                }
-                if (port == null) return;
-            }
+            if (port == null) return;
 
             // citește ce a trimis placa (răspunsul la "hi" + mesajele ei de depanare, pe care le ignorăm)
             string got;
             try { got = port.BytesToRead > 0 ? port.ReadExisting() : ""; }
-            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException) { CloseLocked(); return; }
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException) { CloseLocked("citire: " + e.GetType().Name); return; }
             if (got.Length > 0)
             {
                 rx.Append(got);
@@ -281,7 +258,7 @@ sealed class UsbLink : IDisposable
             {
                 lastHi = now;
                 try { port.Write("\n{\"t\":\"hi\"}\n"); }
-                catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or UnauthorizedAccessException) { CloseLocked(); return; }
+                catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or UnauthorizedAccessException) { CloseLocked("hi: " + e.GetType().Name); return; }
             }
             if (board == null && now - probeSince > 30_000)
             {
@@ -290,8 +267,42 @@ sealed class UsbLink : IDisposable
                 retryAt[probing ?? port.PortName] = now + 10_000;
                 CloseLocked();
             }
-            else if (board != null && now - lastReply > 25_000) CloseLocked();   // tăcută: redeschidem portul
+            else if (board != null && now - lastReply > 25_000) CloseLocked($"placa tăcută {now - lastReply} ms");   // tăcută: redeschidem portul
         }
+    }
+
+    bool TryOpen(long now)
+    {
+        foreach (var c in CandidatePorts())
+        {
+            lock (gate) if (retryAt.TryGetValue(c.Name, out long at) && now < at) continue;
+            var sp = new SerialPort(c.Name, Baud)
+            {
+                DtrEnable = false, RtsEnable = false, Handshake = Handshake.None,
+                ReadTimeout = 50, WriteTimeout = 3000, Encoding = Encoding.UTF8,
+                ReadBufferSize = 1 << 16, WriteBufferSize = 1 << 16,   // pagina de setări vine pe o linie de ~13 KB
+            };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { sp.Open(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                sp.Dispose();                   // ocupat (Arduino, alt program) sau driverul blocat: mai încercăm peste 5 s
+                lock (gate) retryAt[c.Name] = Environment.TickCount64 + 5_000;
+                Diag.Log($"{c.Name} nu se deschide ({sw.ElapsedMilliseconds} ms): {e.Message}");
+                continue;
+            }
+            lock (gate)
+            {
+                if (port != null || !enabled || paused || stop) { sp.Dispose(); return port != null; }
+                port = sp;
+                probing = c.Name;
+                probeSince = Environment.TickCount64;
+                lastHi = 0;
+                rx.Clear();
+            }
+            return true;
+        }
+        return false;
     }
 
     void OnHello(string line, long now)
@@ -308,17 +319,19 @@ sealed class UsbLink : IDisposable
             lastReply = now;
             probing = null;
             bool changed = board != b;
+            if (board == null) Diag.Log($"USB conectat: {b.Port}, firmware {b.Version}");
             board = b;
             if (changed) ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke());
         }
         catch (JsonException) { }
     }
 
-    void Close() { lock (gate) CloseLocked(); }
+    void Close(string? why = null) { lock (gate) CloseLocked(why); }
 
-    void CloseLocked()
+    void CloseLocked(string? why = null)
     {
         bool had = board != null;
+        if (had && why != null) Diag.Log("USB închis: " + why);
         board = null;
         probing = null;
         // anulează ce n-a plecat încă: închis cu scrieri în așteptare, driverul CP210x rămânea uneori blocat

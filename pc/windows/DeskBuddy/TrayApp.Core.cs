@@ -87,6 +87,9 @@ sealed partial class TrayApp
     readonly System.Threading.Timer timer;
     readonly EventWaitHandle? showSignal;
     Sensors? sensors;
+    readonly object sensorGate = new();
+    volatile Stats? stats;                      // ultima citire a senzorilor (firul "sensors"; Tick doar o trimite)
+    long sentAt;                                // ultima trimitere a pachetului PC (pentru jurnalul de pauze)
     int busy;
     bool fansDumped;                            // fans.txt: ce senzori de ventilatoare găsește aplicația (depanare)
     long usageAt = -60_000, timeAt = -60_000;   // „demult”: prima bifă le face imediat
@@ -152,6 +155,9 @@ sealed partial class TrayApp
         if (showSignal != null)                       // a doua pornire a aplicației aduce fereastra în față
             new Thread(WaitForShowSignal) { IsBackground = true, Name = "show-signal" }.Start();
 
+        // senzorii pe firul lor: o citire lentă (LibreHardwareMonitor poate sta secunde întregi pe un controler) nu mai
+        // oprește trimiterea spre placă; înainte placa ajungea la „PC offline” cât aștepta
+        new Thread(SensorLoop) { IsBackground = true, Name = "sensors" }.Start();
         timer = new System.Threading.Timer(Tick, null, 200, 1000);
         PlatformStart(showWindow);
     }
@@ -511,7 +517,7 @@ sealed partial class TrayApp
         timer.Dispose();
         updateTimer?.Dispose();
         PlatformQuit();
-        sensors?.Dispose();
+        lock (sensorGate) sensors?.Dispose();
         relay?.Dispose();
         needs.Dispose();
         usb.Dispose();
@@ -522,25 +528,54 @@ sealed partial class TrayApp
     }
 
     // ------------------------------------------------------------ bucla de citire (thread separat)
+    void SensorLoop()
+    {
+        while (!Quitting)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                lock (sensorGate)
+                {
+                    if (Quitting) return;
+                    sensors ??= new Sensors();             // prima deschidere poate dura câteva secunde
+                    stats = sensors.Read();
+                    if (!fansDumped)
+                    {
+                        fansDumped = true;
+                        try { File.WriteAllText(Path.Combine(AppSettings.Dir, "fans.txt"), sensors.DumpFans()); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                    }
+                }
+            }
+            catch (Exception e) { Diag.Log("senzori: " + e.GetType().Name + ": " + e.Message); }
+            long ms = sw.ElapsedMilliseconds;
+            if (ms > 1500) Diag.Log($"senzori lenți: {ms} ms");
+            Thread.Sleep((int)Math.Clamp(1000 - ms, 100, 1000));
+        }
+    }
+
     void Tick(object? _)
     {
         if (Quitting || Interlocked.Exchange(ref busy, 1) == 1) return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        string slow = "";
+        void Step(string name) { if (sw.ElapsedMilliseconds > 500) slow += $" {name}={sw.ElapsedMilliseconds}"; sw.Restart(); }
         try
         {
-            sensors ??= new Sensors();                 // prima deschidere poate dura câteva secunde
-            var s = sensors.Read();
-            if (!fansDumped)
-            {
-                fansDumped = true;
-                try { File.WriteAllText(Path.Combine(AppSettings.Dir, "fans.txt"), sensors.DumpFans()); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            }
+            if (stats is not { } s) return;            // senzorii încă se deschid
             Game = games.Current();
             var f = games.CurrentPid is int gpid ? fps.For(gpid) : null;
             Fps = f?.Fps;
+            Step("joc");
             Route(s.ToPacket(Game, f?.Fps, f?.FrameMs));
             long now = Environment.TickCount64;
+            if (sentAt != 0 && now - sentAt > 2500) Diag.Log($"pauză la trimitere: {now - sentAt} ms (usb={(usb.Connected != null ? "da" : "nu")})");
+            sentAt = now;
+            Step("pc");
             SendMedia(now);
+            Step("media");
             SendMinecraft(now);
+            Step("mc");
             if (now - usageAt > 30_000)
             {
                 usageAt = now;
@@ -551,6 +586,8 @@ sealed partial class TrayApp
                 timeAt = now;
                 usb.Send(System.Text.Encoding.UTF8.GetBytes($"{{\"t\":\"tm\",\"s\":{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}}}"));
             }
+            Step("rest");
+            if (slow.Length > 0) Diag.Log("pași lenți:" + slow);
             ui.Post(_ =>
             {
                 if (Quitting) return;
@@ -560,8 +597,9 @@ sealed partial class TrayApp
                 Updated?.Invoke();
             }, null);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            Diag.Log("tick: " + e.GetType().Name + ": " + e.Message);
             ui.Post(_ => { if (!Quitting) SetHealth(Health.Error); }, null);
         }
         finally { Volatile.Write(ref busy, 0); }
