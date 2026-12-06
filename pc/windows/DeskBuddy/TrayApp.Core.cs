@@ -321,7 +321,7 @@ sealed partial class TrayApp
     void SendMinecraft(long now)
     {
         while (mc.TryDequeue(out var e)) if (Settings.McEvents) Route(MinecraftWatcher.EventPacket(e));
-        if (now - mcAt < 2000 || mc.Current is not { } s) return;
+        if (now - mcAt < 2000 || mc.Current is not { } s || (!s.Online && !mc.RecentlyAlive)) return;
         mcAt = now;
         if (MinecraftWatcher.Packet(s) is byte[] p) Route(p);
     }

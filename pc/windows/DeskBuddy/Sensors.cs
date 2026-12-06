@@ -111,10 +111,12 @@ sealed class Sensors : IDisposable
         var sb = new StringBuilder();
         foreach (var hw in pc.Hardware)
             foreach (var h in hw.SubHardware.Prepend(hw))
-                foreach (var s in h.Sensors.Where(s => s.SensorType is SensorType.Fan or SensorType.Control))
+                foreach (var s in h.Sensors.Where(s => s.SensorType is SensorType.Fan or SensorType.Control or SensorType.Temperature))
                     sb.AppendLine(CultureInfo.InvariantCulture, $"{h.HardwareType,-12} {h.Name,-28} {s.SensorType,-8} #{s.Index,-2} {s.Name,-24} {s.Value:0.#}");
         sb.AppendLine("--- pe placă:");
-        foreach (var f in Read().Fans) sb.AppendLine(CultureInfo.InvariantCulture, $"{f.Label,-6} {f.Rpm,6:0} rpm {f.Pct,4:0}%");
+        var r = Read();
+        sb.AppendLine(r.Summary());
+        foreach (var f in r.Fans) sb.AppendLine(CultureInfo.InvariantCulture, $"{f.Label,-6} {f.Rpm,6:0} rpm {f.Pct,4:0}%");
         return sb.ToString();
     }
 

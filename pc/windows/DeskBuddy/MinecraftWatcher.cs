@@ -31,6 +31,10 @@ sealed partial class MinecraftWatcher : IDisposable
     public Snap? Current => current;
     public string? Error { get; private set; }
     public string? DetectedDir { get; private set; }
+    long aliveAt;
+    /// serverul a mers pe PC-ul ăsta în ultimele 10 minute (proces Java sau ping). Altfel nu trimitem „oprit” plăcii:
+    /// cu serverul mutat pe alt PC (folderul vechi rămas în setări), „oprit”-ul de aici se bătea cu „pornit”-ul de acolo
+    public bool RecentlyAlive => aliveAt != 0 && Environment.TickCount64 - aliveAt < 600_000;
 
     public MinecraftWatcher() => _ = Task.Run(LoopAsync);
 
@@ -139,6 +143,7 @@ sealed partial class MinecraftWatcher : IDisposable
             finally { proc.Dispose(); }
         }
 
+        if (online || proc != null) aliveAt = Environment.TickCount64;
         ReadLog(dir, names);
         int bedrock = names.Count(n => n.StartsWith('.'));
         if (!online) { names.Clear(); players = 0; }
