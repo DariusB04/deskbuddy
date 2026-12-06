@@ -56,7 +56,20 @@ sealed class Sensors : IDisposable
 
         var (ramU, ramT) = Memory();
         return new Stats(cpuT, CpuLoad(), gpuT, gpuL, ramT > 0 ? 100f * ramU / ramT : null, ramT > 0 ? ramU : null, ramT > 0 ? ramT : null)
-        { Fans = ReadFans(chips) };
+        { Fans = ReadFans(chips), CpuName = CpuModel };
+    }
+
+    /// „AMD Ryzen 7 7800X3D 8-Core Processor” din /proc/cpuinfo (o dată)
+    static readonly string? CpuModel = ReadCpuModel();
+    static string? ReadCpuModel()
+    {
+        try
+        {
+            foreach (var l in File.ReadLines("/proc/cpuinfo"))
+                if (l.StartsWith("model name", StringComparison.Ordinal) && l.IndexOf(':') is int i and > 0) return l[(i + 1)..].Trim();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return null;
     }
 
     float? CpuLoad()

@@ -14,7 +14,7 @@
     <AssemblyName>DeskBuddy</AssemblyName>
     <RootNamespace>DeskBuddy</RootNamespace>
     <!-- la release, GitHub Actions dă -p:Version=<tag> și -p:GitHubRepo=<owner/repo> -->
-    <Version>2.9.3</Version>
+    <Version>2.10.0</Version>
     <GitHubRepo Condition="'$(GitHubRepo)' == ''"></GitHubRepo>
     <Product>DeskBuddy</Product>
     <!-- aceeași iconiță ca în tray; regenerată cu: DeskBuddy.exe make-icon DeskBuddy.ico -->
@@ -37,6 +37,13 @@
     <PackageReference Include="System.IO.Ports" Version="10.0.3" />
     <!-- FPS-ul jocurilor: evenimentele ETW „Present” (DXGI / D3D9), ca PresentMon -->
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.16" />
+    <!-- codul QR pentru telefon (pagina Telefon, setup-ul); PNG fără System.Drawing, merge și pe Linux -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- panoul pentru telefon / tabletă (PhoneServer.cs): pagina + iconițele, în exe -->
+    <EmbeddedResource Include="phone\*" LogicalName="phone/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

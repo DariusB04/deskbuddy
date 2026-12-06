@@ -35,6 +35,8 @@ static class Program
                 return 0;
             case "make-icon":                         // pentru build: regenerează DeskBuddy.ico din desenul iconiței din tray
                 return TrayApp.WriteIco(args.Length > 1 ? args[1] : "DeskBuddy.ico");
+            case "make-phone-icons":                  // pentru build: phone/icon-*.png (telefonul ca ecran)
+                return TrayApp.WritePhoneIcons(args.Length > 1 ? args[1] : "phone");
             case "usb-flash":                         // DeskBuddy.exe usb-flash COM3 <fișier.bin|-> probe|keep|full (pentru teste / depanare)
                 return EspFlasher.Cli(args);
             case "perf":                              // DeskBuddy.exe perf: cât durează fereastra și paginile (optimizări)

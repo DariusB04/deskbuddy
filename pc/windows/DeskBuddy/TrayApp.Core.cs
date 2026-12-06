@@ -80,6 +80,13 @@ sealed partial class TrayApp
     public MinecraftWatcher.Snap? Minecraft => mc.Current;
     public string? MinecraftError => mc.Error;
     readonly GameDetector games = new();
+    // telefonul / tableta ca ecran (2.10.0)
+    readonly ClaudeTracker claude = new();
+    readonly PhoneWeather weather = new();
+    PhoneServer phone = null!;
+    public PhoneServer Phone => phone;
+    /// placa primește date (setup: „Placa” sau „Ambele”)
+    public bool BoardEnabled => Settings.Display != DisplayMode.Phone;
     /// jocul pornit acum (null = niciunul)
     public string? Game { get; private set; }
     readonly BoardNeeds needs;
@@ -132,10 +139,12 @@ sealed partial class TrayApp
         this.showSignal = showSignal;
         UdpSender.HostOverride = Settings.HostIp;
         mc.FolderSetting = () => Settings.McDir;
+        if (Settings.PhoneToken.Length == 0) { Settings.PhoneToken = PhoneServer.NewToken(); Settings.Save(); }
+        phone = new PhoneServer(PhoneSnapshot, () => Settings.PhoneToken);
 
         L.En = Settings.LanguageCode == "en";
         PlatformInit();
-        usb.Enabled = Settings.Link != LinkMode.Wifi;
+        ApplyDisplay();
         usb.Changed += () =>
         {
             timeAt = -60_000;                         // ora pleacă imediat pe USB
@@ -173,6 +182,7 @@ sealed partial class TrayApp
 
     void SetHealth(Health h, bool force = false)
     {
+        if (h == Health.NoDevice && !BoardEnabled) h = Health.Ok;     // doar telefonul: fără placă e normal
         if (h == health && !force) return;
         health = h;
         OnHealth(h);
@@ -279,12 +289,76 @@ sealed partial class TrayApp
     {
         Settings.Link = mode;
         Settings.Save();
-        usb.Enabled = mode != LinkMode.Wifi;
+        ApplyDisplay();
+    }
+
+    /// placa / telefonul / ambele (setup-ul și pagina Telefon)
+    public void SetDisplay(DisplayMode mode)
+    {
+        Settings.Display = mode;
+        Settings.SetupDone = true;
+        Settings.Save();
+        ApplyDisplay();
+        ui.Post(_ => { if (!Quitting) Updated?.Invoke(); }, null);
+    }
+
+    public void NewPhoneToken()
+    {
+        Settings.PhoneToken = PhoneServer.NewToken();
+        Settings.Save();
+    }
+
+    void ApplyDisplay()
+    {
+        usb.Enabled = BoardEnabled && Settings.Link != LinkMode.Wifi;   // doar telefonul: portul COM rămâne liber
+        if (Settings.Display == DisplayMode.Board) phone.Stop(); else phone.Start();
+    }
+
+    /// starea pentru panoul de pe telefon (PhoneServer, la 1 s): aceleași date pe care le primește placa, plus nume și vreme
+    JsonObject PhoneSnapshot()
+    {
+        static JsonNode? N(float? v, int d = 1) => v is float f && float.IsFinite(f) ? Math.Round(f, d) : null;
+        var s = stats;
+        var o = new JsonObject
+        {
+            ["v"] = 1,
+            ["lang"] = Settings.LanguageCode,
+            ["pc"] = Environment.MachineName,
+            ["app"] = Updater.Current.ToString(3),
+        };
+        if (s != null)
+        {
+            o["cpu"] = new JsonObject { ["t"] = N(s.CpuT), ["l"] = N(s.CpuL, 0), ["name"] = s.CpuName };
+            o["gpu"] = new JsonObject { ["t"] = N(s.GpuT), ["l"] = N(s.GpuL, 0), ["name"] = s.GpuName };
+            o["ram"] = new JsonObject { ["l"] = N(s.RamL, 0), ["u"] = N(s.RamU), ["tot"] = N(s.RamT, 0) };
+            var fans = new JsonArray();
+            foreach (var f in s.Fans) fans.Add(new JsonObject { ["n"] = f.Label, ["rpm"] = (int)MathF.Round(f.Rpm), ["p"] = (int)MathF.Round(f.Pct), ["pump"] = f.Pump });
+            o["fans"] = fans;
+        }
+        if (Game is { } g) o["game"] = new JsonObject { ["n"] = g, ["fps"] = N(Fps, 0) };
+        if (media.Current is { } m)
+            o["media"] = new JsonObject
+            {
+                ["st"] = m.St, ["ti"] = m.Title, ["ar"] = m.Artist, ["app"] = m.App, ["dur"] = m.Dur is double du ? Math.Round(du, 1) : null,
+                ["pos"] = m.Pos is double po ? Math.Round(po + (m.St == 1 ? (DateTime.Now - m.At).TotalSeconds : 0), 1) : null,
+            };
+        if (mc.Current is { } ms && (ms.Online || mc.RecentlyAlive))
+            o["mc"] = new JsonObject
+            {
+                ["on"] = ms.Online, ["n"] = ms.Players, ["mx"] = ms.Max, ["names"] = new JsonArray([.. ms.Names.Select(x => (JsonNode)x)]),
+                ["ver"] = ms.Version, ["tps"] = ms.Tps, ["mspt"] = ms.Mspt, ["day"] = ms.Day, ["dt"] = ms.DayTime,
+                ["ram"] = ms.RamGb is double r ? Math.Round(r, 1) : null, ["cpu"] = ms.Cpu is double c ? Math.Round(c) : null, ["up"] = ms.UptimeS,
+            };
+        if (claude.Json() is { } cl) o["claude"] = cl;
+        if (weather.Current is { } wx) o["wx"] = wx.DeepClone();
+        return o;
     }
 
     /// trimite un pachet la placă: Auto = USB dacă e conectată prin cablu, altfel WiFi
     public void Route(byte[] data)
     {
+        claude.Feed(data);                            // ce face Claude, pentru telefon (pachetele "ce" / "cu")
+        if (!BoardEnabled) return;
         var mode = Settings.Link;
         if (mode != LinkMode.Wifi && usb.Send(data)) return;
         if (mode != LinkMode.Usb) wifi.Send(data);
@@ -525,6 +599,7 @@ sealed partial class TrayApp
         fps.Dispose();
         media.Dispose();
         mc.Dispose();
+        phone.Dispose();
     }
 
     // ------------------------------------------------------------ bucla de citire (thread separat)
@@ -576,6 +651,7 @@ sealed partial class TrayApp
             Step("media");
             SendMinecraft(now);
             Step("mc");
+            if (phone.Running) weather.Tick();
             if (now - usageAt > 30_000)
             {
                 usageAt = now;

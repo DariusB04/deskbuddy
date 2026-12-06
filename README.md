@@ -3,6 +3,8 @@
 Un gadget de birou: ESP32 + ecran OLED 128×64 într-o carcasă printată 3D, ridicată pe 4 picioruțe, cu un LED RGB care luminează biroul de dedesubt.
 Butonul de sus schimbă ecranele: **CEAS** → **VREME** → **PC** → **VENTILATOARE** → **IMPRIMANTA** → **CLAUDE** → **SISTEM** → **MUZICA** → **COMPANION** → **JOC** → **MINECRAFT** (din pagina de setări alegi care apar; în aplicația de Windows le poți și reordona și îți poți face ecrane custom).
 
+**Fără placă?** Aplicația DeskBuddy (Windows și Linux) arată datele PC-ului și pe un telefon sau o tabletă (Android, iPhone, iPad): la prima pornire alegi „Telefon sau tabletă”, scanezi codul QR și se deschide un panou live cu temperaturile, load-ul, ventilatoarele, jocul și FPS-ul, melodia, Claude Code, serverul de Minecraft și vremea. Merge și împreună cu placa.
+
 - **CEAS**: ora cu cifre „dot-matrix”, data, secundele
 - **VREME**: acum + 3 zile (Open-Meteo, fără cont), după IP sau orașul ales
 - **PC**: temperaturi și load CPU / GPU / RAM de la PC (aplicația de Windows sau scriptul de Linux); până la 4 PC-uri deodată, câte un rând pe PC

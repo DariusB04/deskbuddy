@@ -13,7 +13,7 @@
     <AssemblyName>DeskBuddy</AssemblyName>
     <RootNamespace>DeskBuddy</RootNamespace>
     <DefineConstants>$(DefineConstants);LINUX_APP</DefineConstants>
-    <Version>2.9.3</Version>
+    <Version>2.10.0</Version>
     <GitHubRepo Condition="'$(GitHubRepo)' == ''"></GitHubRepo>
     <Product>DeskBuddy</Product>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -30,6 +30,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <PackageReference Include="System.IO.Ports" Version="10.0.3" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +53,8 @@
     <Compile Include="..\..\windows\DeskBuddy\TrayApp.Core.cs" Link="Shared\TrayApp.Core.cs" />
     <Compile Include="..\..\windows\DeskBuddy\MinecraftWatcher.cs" Link="Shared\MinecraftWatcher.cs" />
     <Compile Include="..\..\windows\DeskBuddy\Diag.cs" Link="Shared\Diag.cs" />
+    <Compile Include="..\..\windows\DeskBuddy\PhoneServer.cs" Link="Shared\PhoneServer.cs" />
+    <EmbeddedResource Include="..\..\windows\DeskBuddy\phone\*" LogicalName="phone/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

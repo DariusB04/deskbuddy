@@ -54,7 +54,7 @@ sealed class Sensors : IDisposable
             GpuL: Pick(gpu, SensorType.Load, "GPU Core"),
             RamL: Pick(mem, SensorType.Load, "Memory"),
             RamU: used,
-            RamT: used + avail) { Fans = fans };
+            RamT: used + avail) { Fans = fans, CpuName = cpu?.Name, GpuName = gpu?.Name };
     }
 
     static string PumpLabel => L.T("POMPA", "PUMP");

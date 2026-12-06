@@ -18,6 +18,10 @@ sealed record Stats(float? CpuT, float? CpuL, float? GpuT, float? GpuL, float? R
     /// ventilatoarele și pompa AIO, în ordinea de pe ecranul plăcii (pompa întâi)
     public IReadOnlyList<Fan> Fans { get; init; } = [];
 
+    /// numele procesorului / plăcii video (panoul de pe telefon); null = necunoscut
+    public string? CpuName { get; init; }
+    public string? GpuName { get; init; }
+
     /// Același format ca pc_stats_sender.py (cheile pe care le citește firmware-ul în handleUdp).
     public byte[] ToPacket(string? game = null, float? fps = null, float? frameMs = null)
     {

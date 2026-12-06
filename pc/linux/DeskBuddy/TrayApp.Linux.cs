@@ -53,6 +53,17 @@ sealed partial class TrayApp
 
     partial void PlatformStart(bool showWindow)
     {
+        if (Settings.SetupDone != true)               // prima pornire: placa / telefonul / amândouă
+        {
+            ShowWindow();
+            ui.Post(async _ =>
+            {
+                var setup = new SetupWindow(this);
+                if (window != null) await setup.ShowDialog(window); else setup.Show();
+                if (Settings.SetupDone != true) SetDisplay(DisplayMode.Board);   // închis din X: ca până acum, cu placa
+            }, null);
+            return;
+        }
         if (showWindow) ShowWindow();
     }
 

@@ -5,6 +5,10 @@ using System.Text.Json.Serialization;
 
 namespace DeskBuddy;
 
+/// pe ce se văd datele PC-ului (setup-ul de la prima pornire, 2.10.0): placa DeskBuddy, un telefon / o tabletă (pagina web), sau ambele
+[JsonConverter(typeof(JsonStringEnumConverter<DisplayMode>))]
+enum DisplayMode { Board, Phone, Both }
+
 /// Auto = USB dacă placa e conectată prin cablu la PC, altfel WiFi
 [JsonConverter(typeof(JsonStringEnumConverter<LinkMode>))]
 enum LinkMode { Auto, Usb, Wifi }
@@ -22,6 +26,9 @@ sealed class AppSettings
     public string Language { get; set; } = "";           // "ro" / "en"; gol = instalare nouă: după limba Windows-ului (L.DefaultCode)
     public string McDir { get; set; } = "";              // folderul serverului de Minecraft; gol = găsit după procesul Java
     public bool McEvents { get; set; } = true;           // anunță pe placă cine intră / iese / moare pe server
+    public DisplayMode Display { get; set; } = DisplayMode.Board;   // placa / telefonul (PhoneServer) / ambele
+    public bool? SetupDone { get; set; }                 // null în setările de dinainte de 2.10.0 = instalare veche: fără setup
+    public string PhoneToken { get; set; } = "";         // codul din QR: fără el telefonul nu primește date (oricine din rețea ar putea deschide pagina)
 
     [JsonIgnore]
     public string LanguageCode => Language is "ro" or "en" ? Language : L.DefaultCode;
@@ -85,9 +92,10 @@ sealed class AppSettings
         {
             var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
             if (s.Language.Length == 0) s.Language = "ro";        // instalare de dinainte de engleză: rămâne în română
+            s.SetupDone ??= true;                                 // instalare de dinainte de 2.10.0: avea deja placa
             return s;
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new AppSettings(); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new AppSettings { SetupDone = false }; }
     }
 
     public void Save()

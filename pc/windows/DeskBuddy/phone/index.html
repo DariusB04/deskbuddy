@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DeskBuddy">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<link id="mf" rel="manifest" href="/manifest.webmanifest">
+<title>DeskBuddy</title>
+<style>
+/* Panoul DeskBuddy pe telefon / tabletă (servit de aplicația de pe PC, PhoneServer.cs). Fără resurse externe: merge și fără internet. */
+:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--card2:#1c2330;--line:#262f3c;--ink:#e6edf3;--mut:#8b98a8;
+--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff;--cl:#d97757;--mc:#7cbf4a;--r:18px}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f3f5f8;--card:#fff;--card2:#f6f8fa;--line:#e1e6ec;--ink:#111820;--mut:#5d6b7a}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:2px 4px 14px}
+.who{flex:1 1 200px}
+.who h1{margin:0;font-size:clamp(22px,4vw,30px);line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.who small{color:var(--mut);font-size:13px}
+.clock{text-align:right}
+.clock b{display:block;font-size:clamp(28px,6vw,44px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.clock small{color:var(--mut);font-size:13px}
+.wx{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;font-size:14px}
+.wx svg{width:28px;height:28px}
+.wx b{font-size:18px}
+.iconbtn{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:12px;width:44px;height:44px;font-size:18px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start}
+@media(min-width:700px){.span2{grid-column:span 2}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;overflow:hidden}
+.card h2{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--mut);display:flex;align-items:center;gap:8px}
+.card h2 .pill{margin-left:auto}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--card2);color:var(--mut)}
+.wide{grid-column:1/-1}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gauge{display:flex;flex-direction:column;align-items:center;text-align:center}
+.gauge svg{width:min(100%,190px);height:auto}
+.gauge .lbl{font-size:13px;color:var(--mut);margin-top:-6px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gauge .ld{font-size:15px;margin-top:2px}
+.bar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--acc);width:0;transition:width .6s}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:10px 0 6px}
+.row b{font-size:22px;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:14px}
+canvas{width:100%;height:140px;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.fans{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.fan{background:var(--card2);border-radius:14px;padding:10px;text-align:center}
+.fan svg{width:40px;height:40px;color:var(--acc)}
+.fan .spin{transform-origin:50% 50%;animation:spin linear infinite}
+.fan b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.fan small{color:var(--mut);font-size:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.big{font-size:clamp(40px,8vw,68px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.title{font-size:20px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{background:var(--card2);border-radius:999px;padding:4px 10px;font-size:13px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.cl-state{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:700}
+.cl-orb{width:18px;height:18px;border-radius:50%;background:var(--cl)}
+.cl-orb.work{animation:pulse 1.2s ease-in-out infinite}
+.cl-orb.wait{background:var(--warn);animation:pulse .7s ease-in-out infinite}
+.cl-orb.done{background:var(--ok)}.cl-orb.err{background:var(--bad)}.cl-orb.idle{background:var(--mut)}
+@keyframes pulse{50%{transform:scale(.6);opacity:.5}}
+#off{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(4px);z-index:5;padding:24px;text-align:center}
+#off.show{display:flex}
+#off div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;max-width:420px}
+#off b{display:block;font-size:20px;margin-bottom:6px}
+.hide{display:none!important}
+@media(orientation:landscape) and (min-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:420px){.card{padding:14px}.hero{gap:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="who"><h1 id="pc">DeskBuddy</h1><small id="sub"></small></div>
+  <div class="wx hide" id="wx"></div>
+  <div class="clock"><b id="time">--:--</b><small id="date"></small></div>
+  <button class="iconbtn hide" id="fs" aria-label="Fullscreen">⤢</button>
+</header>
+
+<main class="grid">
+  <section class="card span2">
+    <h2 id="hHw">Procesor și placă video</h2>
+    <div class="hero">
+      <div class="gauge" id="gCpu"></div>
+      <div class="gauge" id="gGpu"></div>
+    </div>
+  </section>
+
+  <section class="card" id="cGame">
+    <h2><span id="hGame">Joc</span></h2>
+    <div class="title" id="gameName"></div>
+    <div class="row"><span class="big" id="fps">--</span><span class="mut">FPS</span></div>
+  </section>
+
+  <section class="card" id="cRam">
+    <h2>RAM</h2>
+    <div class="row"><b id="ramPct">--</b><span class="mut" id="ramGb"></span></div>
+    <div class="bar"><i id="ramBar"></i></div>
+  </section>
+
+  <section class="card span2">
+    <h2><span id="hHist">Ultimele 2 minute</span></h2>
+    <canvas id="hist"></canvas>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card" id="cMedia">
+    <h2><span id="hMedia">Se aude acum</span><span class="pill" id="mediaApp"></span></h2>
+    <div class="title" id="mediaTi"></div>
+    <div class="mut" id="mediaAr" style="margin:4px 0 12px"></div>
+    <div class="bar"><i id="mediaBar" style="background:var(--ok)"></i></div>
+    <div class="row mut" style="font-size:13px;margin-top:6px"><span id="mediaPos"></span><span id="mediaDur"></span></div>
+  </section>
+
+  <section class="card" id="cClaude">
+    <h2>Claude Code<span class="pill" id="clModel"></span></h2>
+    <div class="cl-state"><span class="cl-orb" id="clOrb"></span><span id="clText"></span></div>
+    <div class="mut" id="clSub" style="margin:4px 0 12px"></div>
+    <div id="clUsage"></div>
+  </section>
+
+  <section class="card span2" id="cMc">
+    <h2><span class="dot" id="mcDot"></span>Minecraft<span class="pill" id="mcVer"></span></h2>
+    <div class="split">
+      <div><div class="mut" id="hPlayers">Jucători</div><div class="big" id="mcPl">--</div></div>
+      <div><div class="mut">TPS</div><div class="big" id="mcTps">--</div></div>
+    </div>
+    <div class="bar" style="margin-top:12px"><i id="mcBar" style="background:var(--mc)"></i></div>
+    <div class="row mut" style="font-size:14px"><span id="mcWorld"></span><span id="mcRes"></span></div>
+    <div class="chips" id="mcNames"></div>
+  </section>
+
+  <section class="card wide" id="cFans">
+    <h2 id="hFans">Ventilatoare</h2>
+    <div class="fans" id="fans"></div>
+  </section>
+</main>
+
+<div id="off"><div><b id="offT">Se conectează...</b><span class="mut" id="offS"></span></div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lang = (navigator.language || 'ro').startsWith('ro') ? 'ro' : 'en';
+const T = (ro, en) => lang === 'ro' ? ro : en;
+
+// codul din QR: din adresă, apoi ținut minte (aplicația de pe ecranul principal pornește cu el în start_url)
+let k = new URLSearchParams(location.search).get('k') || '';
+try { if (k) localStorage.setItem('dbk', k); else k = localStorage.getItem('dbk') || ''; } catch (e) {}
+if (k) $('mf').href = '/manifest.webmanifest?k=' + encodeURIComponent(k);
+
+const hist = []; const HMAX = 120;
+let last = null, lastAt = 0, mediaBase = null;
+
+function tempColor(t) { return t == null ? 'var(--mut)' : t >= 85 ? 'var(--bad)' : t >= 70 ? 'var(--warn)' : 'var(--ok)'; }
+function n(v, d = 0) { return v == null || isNaN(v) ? '--' : Number(v).toFixed(d); }
+function clock(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+function gauge(el, label, name, t, l) {
+  const r = 70, c = 2 * Math.PI * r, arc = c * 0.75, pct = t == null ? 0 : Math.min(1, Math.max(0, t / 100));
+  el.innerHTML = `<svg viewBox="0 0 180 170" role="img" aria-label="${esc(label)} ${n(t)}°C">
+    <circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--card2)" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${arc} ${c}" transform="rotate(135 90 90)"/>
+    ${pct > 0 ? `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${tempColor(t)}" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${arc * pct} ${c}" transform="rotate(135 90 90)" style="transition:stroke-dasharray .6s"/>` : ''}
+    <text x="90" y="98" text-anchor="middle" font-size="46" font-weight="800" fill="var(--ink)">${t == null ? '--' : Math.round(t) + '°'}</text>
+    <text x="90" y="128" text-anchor="middle" font-size="15" font-weight="600" fill="var(--mut)">${esc(label)}</text>
+  </svg>
+  <div class="lbl">${esc(name || '')}</div>
+  <div class="ld"><b>${n(l)}%</b> <span class="mut">${T('încărcare', 'load')}</span></div>`;
+}
+
+function drawHist() {
+  const cv = $('hist'), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!W) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement);
+  g.strokeStyle = css.getPropertyValue('--line'); g.lineWidth = 1;
+  for (const y of [0.25, 0.5, 0.75]) { g.beginPath(); g.moveTo(0, H * y); g.lineTo(W, H * y); g.stroke(); }
+  const series = [['ct', '#f78166'], ['gt', '#58a6ff'], ['cl', '#f7816655'], ['gl', '#58a6ff55']];
+  for (const [key, col] of series) {
+    g.strokeStyle = col; g.lineWidth = key.endsWith('t') ? 2.5 : 1.5; g.beginPath(); let started = false;
+    hist.forEach((p, i) => {
+      const v = p[key]; if (v == null) { started = false; return; }
+      const x = W * (i + HMAX - hist.length) / (HMAX - 1), y = H - 4 - (H - 8) * Math.min(100, v) / 100;
+      if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
+    });
+    g.stroke();
+  }
+}
+
+const wxIcon = (code, day) => {
+  const sun = `<circle cx="16" cy="16" r="6" fill="#f2cc60"/>`, moon = `<path d="M20 22a8 8 0 0 1-8-12 8 8 0 1 0 8 12z" fill="#c9d1d9"/>`;
+  const cloud = `<path d="M10 24h13a5 5 0 0 0 0-10 7 7 0 0 0-13 2 4 4 0 0 0 0 8z" fill="#9aa7b4"/>`;
+  const drops = `<path d="M12 27l-1 3M17 27l-1 3M22 27l-1 3" stroke="#58a6ff" stroke-width="2" stroke-linecap="round"/>`;
+  const snow = `<path d="M12 28h.01M17 29h.01M22 28h.01" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
+  let inner = code <= 1 ? (day ? sun : moon) : code <= 3 ? (day ? sun : moon) + cloud : code <= 48 ? cloud
+    : code <= 67 || (code >= 80 && code <= 82) ? cloud + drops : code <= 77 || code === 85 || code === 86 ? cloud + snow : cloud + drops;
+  return `<svg viewBox="0 0 32 32" aria-hidden="true">${inner}</svg>`;
+};
+
+function tick() {
+  const d = new Date();
+  $('time').textContent = d.toLocaleTimeString(lang === 'ro' ? 'ro-RO' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  $('date').textContent = d.toLocaleDateString(lang === 'ro' ? 'ro-RO' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const stale = !last || Date.now() - lastAt > 6000;
+  $('off').classList.toggle('show', stale);
+  if (mediaBase && last && last.media && last.media.st === 1 && last.media.dur) {
+    const pos = Math.min(last.media.dur, mediaBase.pos + (Date.now() - mediaBase.at) / 1000);
+    $('mediaBar').style.width = (100 * pos / last.media.dur) + '%'; $('mediaPos').textContent = clock(pos);
+  }
+}
+
+function texts() {
+  document.documentElement.lang = lang;
+  $('hHw').textContent = T('Procesor și placă video', 'Processor and graphics');
+  $('hGame').textContent = T('Joc pornit', 'Game running');
+  $('hHist').textContent = T('Ultimele 2 minute', 'Last 2 minutes');
+  $('hMedia').textContent = T('Se aude acum', 'Now playing');
+  $('hPlayers').textContent = T('Jucători', 'Players');
+  $('hFans').textContent = T('Ventilatoare', 'Fans');
+  $('legend').innerHTML = [['#f78166', T('temp. CPU', 'CPU temp')], ['#58a6ff', T('temp. GPU', 'GPU temp')], ['#f7816655', T('load CPU', 'CPU load')], ['#58a6ff55', T('load GPU', 'GPU load')]]
+    .map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
+}
+
+function render(s) {
+  if (s.lang && s.lang !== lang) { lang = s.lang; texts(); }
+  last = s; lastAt = Date.now();
+  $('pc').textContent = s.pc || 'PC';
+  $('sub').textContent = 'DeskBuddy ' + (s.app || '');
+  const cpu = s.cpu || {}, gpu = s.gpu || {}, ram = s.ram || {};
+  gauge($('gCpu'), 'CPU', cpu.name, cpu.t, cpu.l);
+  gauge($('gGpu'), 'GPU', gpu.name, gpu.t, gpu.l);
+  $('ramPct').textContent = n(ram.l) + '%';
+  $('ramGb').textContent = ram.u != null && ram.tot != null ? `${n(ram.u, 1)} / ${n(ram.tot)} GB` : '';
+  $('ramBar').style.width = (ram.l || 0) + '%';
+  $('ramBar').style.background = ram.l >= 90 ? 'var(--bad)' : ram.l >= 75 ? 'var(--warn)' : 'var(--acc)';
+
+  hist.push({ ct: cpu.t, gt: gpu.t, cl: cpu.l, gl: gpu.l }); if (hist.length > HMAX) hist.shift(); drawHist();
+
+  $('cGame').classList.toggle('hide', !s.game);
+  if (s.game) { $('gameName').textContent = s.game.n; $('fps').textContent = n(s.game.fps); }
+
+  const m = s.media;
+  $('cMedia').classList.toggle('hide', !m || !m.ti);
+  if (m && m.ti) {
+    $('mediaTi').textContent = m.ti; $('mediaAr').textContent = m.ar || ''; $('mediaApp').textContent = m.app || '';
+    $('mediaDur').textContent = m.dur ? clock(m.dur) : '';
+    mediaBase = m.pos != null ? { pos: m.pos, at: Date.now() } : null;
+    if (m.st !== 1 || !m.dur) { $('mediaBar').style.width = m.dur && m.pos != null ? (100 * m.pos / m.dur) + '%' : '0'; $('mediaPos').textContent = m.st === 1 ? '' : T('pauză', 'paused'); }
+  }
+
+  const c = s.claude;
+  $('cClaude').classList.toggle('hide', !c);
+  if (c) {
+    const st = c.st || 'idle';
+    $('clOrb').className = 'cl-orb ' + st;
+    $('clText').textContent = { work: T('Lucrează', 'Working'), wait: T('Te așteaptă', 'Waiting for you'), done: T('Gata', 'Done'), err: T('Eroare', 'Error'), idle: T('Liber', 'Idle') }[st];
+    $('clSub').textContent = (st === 'work' && c.tool ? c.tool + ' · ' : '') + (c.for != null && st !== 'idle' ? clock(c.for) : '') + (c.n > 1 ? ` · ${c.n} ${T('sesiuni', 'sessions')}` : '');
+    $('clModel').textContent = c.m || '';
+    $('clModel').classList.toggle('hide', !c.m);
+    const u = (lbl, v) => v == null ? '' : `<div class="row" style="margin:8px 0 4px"><span class="mut">${lbl}</span><b style="font-size:16px">${n(v)}%</b></div><div class="bar"><i style="width:${Math.min(100, v)}%;background:${v >= 90 ? 'var(--bad)' : v >= 70 ? 'var(--warn)' : 'var(--cl)'}"></i></div>`;
+    $('clUsage').innerHTML = u(T('limita de 5 ore', '5-hour limit'), c.h) + u(T('limita săptămânală', 'weekly limit'), c.w);
+  }
+
+  const mc = s.mc;
+  $('cMc').classList.toggle('hide', !mc);
+  if (mc) {
+    $('mcDot').classList.toggle('on', !!mc.on);
+    $('mcVer').textContent = mc.on ? (mc.ver || 'online') : 'offline';
+    $('mcPl').textContent = mc.on ? `${mc.n}/${mc.mx}` : '--';
+    $('mcTps').textContent = mc.on && mc.tps != null ? n(mc.tps, 1) : '--';
+    $('mcTps').style.color = !mc.on || mc.tps == null ? '' : mc.tps >= 18 ? 'var(--ok)' : mc.tps >= 15 ? 'var(--warn)' : 'var(--bad)';
+    $('mcBar').style.width = mc.on && mc.tps != null ? (mc.tps / 20 * 100) + '%' : '0';
+    let world = '';
+    if (mc.on && mc.day != null) {
+      world = T('ziua ', 'day ') + mc.day;
+      if (mc.dt != null) { const mm = (mc.dt + 6000) % 24000 * 60 / 1000; world += ` · ${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(Math.floor(mm % 60)).padStart(2, '0')}` + (mc.dt >= 13000 && mc.dt < 23000 ? T(' (noapte)', ' (night)') : ''); }
+    }
+    $('mcWorld').textContent = mc.on ? world : T('serverul e oprit', 'the server is off');
+    $('mcRes').textContent = mc.on ? [mc.mspt != null ? n(mc.mspt, 1) + ' ms' : '', mc.ram != null ? n(mc.ram, 1) + ' GB' : '', mc.cpu != null ? 'CPU ' + n(mc.cpu) + '%' : ''].filter(Boolean).join(' · ') : '';
+    $('mcNames').innerHTML = mc.on ? (mc.names || []).map(x => `<span class="chip">${esc(x)}</span>`).join('') || `<span class="mut">${T('nimeni online', 'nobody online')}</span>` : '';
+  }
+
+  const fans = s.fans || [];
+  $('cFans').classList.toggle('hide', !fans.length);
+  $('fans').innerHTML = fans.map(f => {
+    const dur = f.rpm > 0 ? Math.max(0.15, 60 / Math.max(f.rpm, 1) * 8).toFixed(2) + 's' : '0s';
+    return `<div class="fan"><svg viewBox="0 0 40 40" aria-hidden="true"><g class="spin" style="animation-duration:${dur};${f.rpm > 0 ? '' : 'animation:none'}">
+      ${[0, 120, 240].map(a => `<path d="M20 20c-2-8 2-14 7-14 2 4-1 10-7 14z" fill="currentColor" transform="rotate(${a} 20 20)"/>`).join('')}
+      <circle cx="20" cy="20" r="3.5" fill="currentColor"/></g></svg>
+      <b>${f.rpm}</b><small>${esc(f.n)} · ${f.p}%</small></div>`;
+  }).join('');
+
+  if (s.wx && s.wx.t != null) {
+    $('wx').classList.remove('hide');
+    $('wx').innerHTML = `${wxIcon(s.wx.code || 0, s.wx.day)}<b>${Math.round(s.wx.t)}°</b><span class="mut">${esc(s.wx.city || '')}${s.wx.min != null ? ` · ${Math.round(s.wx.min)}°/${Math.round(s.wx.max)}°` : ''}</span>`;
+  }
+}
+
+function noCode() {
+  $('off').classList.add('show');
+  $('offT').textContent = T('Lipsește codul', 'Code missing');
+  $('offS').textContent = T('Scanează codul QR din aplicația DeskBuddy de pe PC (pagina Telefon).', 'Scan the QR code in the DeskBuddy app on the PC (Phone page).');
+}
+
+let es = null, pollT = null;
+function connect() {
+  if (!k) { noCode(); return; }
+  $('offT').textContent = T('Se conectează la PC...', 'Connecting to the PC...');
+  $('offS').textContent = T('PC-ul și telefonul trebuie să fie în aceeași rețea, cu aplicația DeskBuddy pornită.', 'The PC and the phone must be on the same network, with the DeskBuddy app running.');
+  if (window.EventSource) {
+    es = new EventSource('/events?k=' + encodeURIComponent(k));
+    es.onmessage = e => { try { render(JSON.parse(e.data)); } catch (err) {} };
+    es.onerror = () => { fetch('/api/state?k=' + encodeURIComponent(k)).then(r => { if (r.status === 403) { es.close(); noCode(); $('offT').textContent = T('Cod vechi', 'Old code'); } }).catch(() => {}); };
+  } else {
+    pollT = setInterval(() => fetch('/api/state?k=' + encodeURIComponent(k)).then(r => r.json()).then(render).catch(() => {}), 1000);
+  }
+}
+
+const fsBtn = $('fs');
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (document.documentElement.requestFullscreen && !standalone) {
+  fsBtn.classList.remove('hide');
+  fsBtn.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); });
+}
+// ecranul aprins: merge doar unde browserul permite (https / aplicația de pe ecranul principal)
+async function wake() { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+wake();
+
+const ro = new ResizeObserver(drawHist); ro.observe($('hist'));
+texts();
+['cGame', 'cMedia', 'cClaude', 'cMc', 'cFans'].forEach(id => $(id).classList.add('hide'));
+gauge($('gCpu'), 'CPU', '', null, null); gauge($('gGpu'), 'GPU', '', null, null);
+tick(); setInterval(tick, 1000);
+// ?demo=1: date inventate, ca să se vadă toate cardurile (teste, capturi)
+if (new URLSearchParams(location.search).has('demo')) {
+  let i = 0;
+  setInterval(() => { i++; render({ lang: 'ro', pc: 'MSI', app: 'demo', cpu: { t: 55 + 8 * Math.sin(i / 9), l: 40 + 30 * Math.sin(i / 5), name: 'AMD Ryzen 7 7800X3D' },
+    gpu: { t: 68 + 6 * Math.sin(i / 7), l: 90, name: 'NVIDIA GeForce RTX 3070' }, ram: { l: 62, u: 18.3, tot: 29 },
+    fans: [{ n: 'POMPA', rpm: 2350, p: 61 }, { n: 'CPU', rpm: 1360, p: 34 }, { n: 'SYS1', rpm: 1600, p: 56 }, { n: 'GPU1', rpm: 1700, p: 60 }],
+    game: { n: 'Counter-Strike 2', fps: 240 + Math.round(20 * Math.sin(i)) },
+    media: { st: 1, ti: 'Blinding Lights', ar: 'The Weeknd', app: 'Spotify', dur: 200, pos: (i * 1) % 200 },
+    claude: { st: 'wait', n: 2, tool: '', for: 12, h: 42, w: 71, m: 'Opus' },
+    mc: { on: true, n: 3, mx: 50, names: ['DariusBBR', '.AhmadxRana', 'SiddeeqXkiller'], ver: 'Paper 26.3', tps: 19.9, mspt: 3.1, day: 545, dt: 15000, ram: 6.6, cpu: 12 },
+    wx: { city: 'Brasov', t: -5, code: 3, day: false, min: -5, max: -2 } }); }, 1000);
+} else connect();
+}
+</script>
+</body>
+</html>

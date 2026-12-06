@@ -47,6 +47,17 @@ sealed partial class TrayApp : ApplicationContext
 
     partial void PlatformStart(bool showWindow)
     {
+        if (Settings.SetupDone != true)               // prima pornire: placa / telefonul / amândouă
+        {
+            ShowWindow();
+            ui.Post(_ =>
+            {
+                using var setup = new SetupForm(this);
+                setup.ShowDialog(form);
+                if (Settings.SetupDone != true) SetDisplay(DisplayMode.Board);   // închis din X: ca până acum, cu placa
+            }, null);
+            return;
+        }
         if (showWindow) ShowWindow();
     }
 
@@ -171,6 +182,25 @@ sealed partial class TrayApp : ApplicationContext
         return 0;
     }
 
+    /// iconițele pentru „Add to Home Screen” pe telefon (phone/*.png, resurse în exe): fundal plin, logo-ul la mijloc
+    ///   DeskBuddy.exe make-phone-icons pc\windows\DeskBuddy\phone
+    public static int WritePhoneIcons(string dir)
+    {
+        foreach (var (name, size) in new[] { ("icon-192.png", 192), ("icon-512.png", 512), ("apple-touch-icon.png", 180) })
+        {
+            using var bmp = new Bitmap(size, size);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(13, 17, 23));
+                float inner = size * 0.68f, off = (size - inner) / 2;
+                g.TranslateTransform(off, off);
+                DrawLogo(g, inner, Theme.Accent);
+            }
+            bmp.Save(Path.Combine(dir, name), System.Drawing.Imaging.ImageFormat.Png);
+        }
+        return 0;
+    }
+
     /// desenat pe o grilă de 32, scalat la mărimea cerută
     static void DrawLogo(Graphics g, float size, Color dot)
     {
@@ -193,6 +223,7 @@ sealed partial class TrayApp : ApplicationContext
         }
         g.ResetTransform();
     }
+
 
     [DllImport("user32.dll")]
     static extern bool DestroyIcon(IntPtr handle);

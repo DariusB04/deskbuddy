@@ -51,6 +51,7 @@ sealed class MainWindow : Window
         AddPage("PC", () => new PcPage(app));
         AddPage("Claude Code", () => new ClaudePage(app));
         AddPage("Minecraft", () => new MinecraftPage(app));
+        AddPage(L.T("Telefon", "Phone"), () => new PhonePage(app));
         AddPage(L.T("Aplicație", "App"), () => new AppPage(app));
 
         app.Updated += OnUpdated;
